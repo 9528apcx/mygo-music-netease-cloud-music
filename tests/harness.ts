@@ -98,7 +98,10 @@ export async function harness(
       prompts.push(prompt);
     },
     webSignIn: async () => ({ cookie: "MUSIC_U=test-session; __csrf=test-csrf" }),
-    timer: (fn: () => void, ms: number) => setTimeout(fn, fastLogin && ms === 2000 ? 0 : ms),
+    timer: (fn: () => void, ms: number) => {
+      const timer = setTimeout(fn, fastLogin && ms === 2000 ? 0 : ms);
+      return ms >= 60_000 ? timer.unref() : timer;
+    },
     fetch: async (address: string, options: Call["options"]) => {
       if (live) return fetch(address, options);
       const url = new URL(address);

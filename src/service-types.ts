@@ -32,6 +32,10 @@ export interface ServiceAlbum {
   description?: string;
   info?: { commentCount?: number };
   id?: ID;
+  type?: string;
+  subType?: string;
+  size?: number;
+  songs?: ServiceSong[];
   name?: string;
   picUrl?: string;
   artists?: ServiceArtist[];

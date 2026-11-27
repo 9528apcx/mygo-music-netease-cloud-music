@@ -18,11 +18,17 @@
       "key": "loginMethod",
       "label": "Sign-in Method",
       "help": "Leave empty or use qr for QR sign-in; use web for website sign-in."
+    },
+    {
+      "key": "trackedArtists",
+      "label": "New Music Artist List",
+      "help": "Paste NetEase artist IDs or artist page links separated by spaces or commas."
     }
   ],
   "navigation": [
     { "title": "For You", "builtin": "home", "icon": "home" },
     { "title": "Daily Recommendations", "page": "daily", "icon": "calendar" },
+    { "title": "New Music", "page": "new-music" },
     { "builtin": "savedAlbums" },
     { "title": "Personal FM", "builtin": "stations", "icon": "radio" },
     { "title": "Charts", "page": "charts", "icon": "chart" },

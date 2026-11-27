@@ -78,12 +78,33 @@ export interface Section {
   morePage?: string;
   empty?: string;
 }
+export type Release = { kind: string; released: string } & (
+  { album: Album; track?: never } | { track: Track; album?: never }
+);
+export interface ReleaseWatch {
+  owner: string;
+  artists: Record<
+    string,
+    {
+      checked: number;
+      successfulAt?: number;
+      fullAt?: number;
+      releases: { at: number; item: Release }[];
+      removed?: true;
+    }
+  >;
+  lastRun: number;
+  lastFollowSync?: number;
+  following?: { ids: string[]; total?: number };
+  observed?: string[];
+}
 export interface Browse {
   title?: string;
   subtitle?: string;
   description?: string;
   imageUrl?: string;
   sections: Section[];
+  releases?: { items: Release[]; nextPage?: string; empty?: string };
 }
 export interface LyricWord {
   start: number;
@@ -108,6 +129,7 @@ export interface StorageSchema {
   stationCovers: Record<string, string>;
   stationFallbacks: Record<string, string>;
   discoveryCovers: Record<string, string>;
+  releaseWatch: ReleaseWatch | null;
 }
 export interface Host {
   storage: {

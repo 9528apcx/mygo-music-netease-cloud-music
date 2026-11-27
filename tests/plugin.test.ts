@@ -639,17 +639,18 @@ test("CDN covers ask the app for their size", async () => {
 
 test("album details carry the introduction and album comments use their own thread and offset", async () => {
   const h = await harness(({ path, params }) => {
-    if (path === "/api/v1/album/42") {
+    if (path === "/api/album/42") {
       return {
         album: {
           id: 42,
           name: "Album",
           description: "Introduction\nSecond line",
           info: { commentCount: 30 },
+          songs: [song(1)],
         },
-        songs: [],
       };
     }
+    if (path === "/api/v3/song/detail") return songDetails(params);
     if (path === "/api/v1/resource/comments/R_AL_3_42" && params.offset === "20") {
       return { comments: [{ commentId: 3, content: "Album comment", user: {} }], total: 30 };
     }
@@ -658,6 +659,10 @@ test("album details carry the introduction and album comments use their own thre
   assert.equal(detail.description, "Introduction\nSecond line");
   assert.equal(detail.hasComments, true);
   assert.equal(detail.commentCount, 30);
+  assert.deepEqual(
+    detail.tracks.map((track) => track.id),
+    ["1"],
+  );
   const page = await h.plugin.albumComments({ id: "42", offset: 20 });
   assert.equal(page.comments[0]?.text, "Album comment");
   assert.equal(page.total, 30);
@@ -707,16 +712,19 @@ test("album comment likes and unlikes target the album thread", async () => {
   );
 });
 
-test("music notes attach songs and include the canonical album link", async () => {
+test("music notes share songs and albums as resources without adding URLs to the text", async () => {
   const h = await harness(() => ({ id: 123 }), { signedIn: true });
   await h.plugin.shareNote({ kind: "song", id: "52", text: " Listen to this " });
   await h.plugin.shareNote({ kind: "album", id: "42", text: " My favorite album " });
+  await h.plugin.shareNote({ kind: "album", id: "43", text: " " });
   assert.deepEqual(
     h.calls.map(({ path, params, url }) => [
       url.hostname,
       path,
       params.type,
       params.id,
+      params.resourceId,
+      params.threadId,
       params.msg,
     ]),
     [
@@ -725,14 +733,27 @@ test("music notes attach songs and include the canonical album link", async () =
         "/api/note/share/friends/resource",
         "song",
         "52",
-        "Listen to this\n\nhttps://music.163.com/song?id=52",
+        "52",
+        "R_SO_4_52",
+        "Listen to this",
       ],
       [
         "interface3.music.163.com",
         "/api/note/share/friends/resource",
-        "noresource",
-        undefined,
-        "My favorite album\n\nhttps://music.163.com/album?id=42",
+        "album",
+        "42",
+        "42",
+        "R_AL_3_42",
+        "My favorite album",
+      ],
+      [
+        "interface3.music.163.com",
+        "/api/note/share/friends/resource",
+        "album",
+        "43",
+        "43",
+        "R_AL_3_43",
+        "",
       ],
     ],
   );

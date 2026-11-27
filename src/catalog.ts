@@ -5,6 +5,7 @@ import { eapi, web } from "./api.js";
 import { ARTIST_PAGE, PAGE } from "./constants.js";
 import { toAlbum, toArtist, toTrack } from "./models.js";
 import { show } from "./podcasts.js";
+import { watchArtist } from "./release-watch.js";
 import type { ServiceAlbum, ServiceArtist, ServiceSong } from "./service-types.js";
 import { load, requireAccount, save, session } from "./session.js";
 import { details, hydrate } from "./tracks.js";
@@ -19,13 +20,11 @@ export async function album({ id: aid }: ByID) {
       tracks: page.episodes,
     };
   }
-  const result = await web<{ album?: ServiceAlbum; songs?: ServiceSong[] }>(
-    `/api/v1/album/${id(aid)}`,
-  );
+  const result = await web<{ album?: ServiceAlbum }>(`/api/album/${id(aid)}`);
   if (!result.album) throw fail("unavailable", tr("Album not found"));
   return {
     album: toAlbum(result.album),
-    tracks: await hydrate(result.songs || []),
+    tracks: await hydrate(result.album.songs || []),
     description: result.album.description?.trim(),
     hasComments: true,
     commentCount: result.album.info?.commentCount,
@@ -114,13 +113,15 @@ export async function artist({ id: value }: ByID) {
 }
 
 export async function followArtist({ id: aid, on }: Toggle) {
-  requireAccount();
+  const account = requireAccount();
+  const generation = session.epoch;
   // NetEase rejects some eapi follows with -460; the original client uses web.
   await web(
     `/api/artist/${on ? "sub" : "unsub"}`,
     { artistId: id(aid), artistIds: `[${id(aid)}]` },
     "POST",
   );
+  if (session.epoch === generation) watchArtist(account.id, id(aid), on);
 }
 
 export async function saveAlbum({ id: aid, on }: Toggle) {

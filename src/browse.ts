@@ -10,7 +10,14 @@ import {
   savedAlbums,
 } from "./catalog.js";
 import { ARTIST_PAGE, PAGE } from "./constants.js";
-import { charts, daily, dailyBlurb, pickedForYou, recommendedPlaylists } from "./discovery.js";
+import {
+  charts,
+  daily,
+  dailyBlurb,
+  newMusic,
+  pickedForYou,
+  recommendedPlaylists,
+} from "./discovery.js";
 import { toPlaylist, toShow, trackIdentity } from "./models.js";
 import { userPlaylists } from "./playlists.js";
 import { shows } from "./podcasts.js";
@@ -45,6 +52,20 @@ export async function browse({ page }: { page: string }): Promise<Browse> {
         description: dailyBlurb(),
       }),
       sections: [{ tracks }],
+    };
+  }
+  if (name === "new-music") {
+    const before = q.get("before");
+    const { items, next } = await newMusic(offsetOf(Number(before ?? Date.now())), before === null);
+    return {
+      title: tr("New Music"),
+      description: tr("New songs from artists you follow"),
+      sections: [],
+      releases: {
+        items,
+        empty: tr("No new songs from artists you follow"),
+        nextPage: next ? route(name, { before: next }) : undefined,
+      },
     };
   }
   if (name === "recommended")
