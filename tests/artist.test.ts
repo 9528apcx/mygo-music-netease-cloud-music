@@ -224,7 +224,9 @@ test("supplementary artist pages use native headers and independent continuation
   assert.equal(latest.sections.length, 1);
   const albumPage = await h.plugin.browse({ page: present(extra.sections[1].morePage) });
   assert.equal(present(albumPage.sections[0].albums)[0].id, "1050");
-  const next = await h.plugin.browse({ page: present(albumPage.sections[1].links)[0].page });
+  const next = await h.plugin.browse({
+    page: present(present(albumPage.sections[1].links)[0].page),
+  });
   assert.equal(present(next.sections[0].albums)[0].id, "1100");
 });
 
@@ -245,7 +247,7 @@ test("supplementary artist collections fail independently and retry the requeste
     const index = failed === "latest" ? 0 : 1;
     assert.equal(extra.sections[index].empty, undefined);
     assert.equal(extra.sections[1 - index].links, undefined);
-    const target = present(extra.sections[index].links)[0].page;
+    const target = present(present(extra.sections[index].links)[0].page);
     const url = new URL(target, "https://plugin.invalid/");
     assert.equal(url.pathname, failed === "latest" ? "/artist-latest" : "/artist-albums");
     assert.equal(url.searchParams.get("offset") || "0", failed === "latest" ? "100" : "0");

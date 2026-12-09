@@ -54,6 +54,7 @@ export function toPlaylist(p: Omit<ServicePlaylist, "tracks">): Playlist {
     imageUrl: picture(p.coverImgUrl || p.picUrl),
     description: p.description || "",
     owner: p.creator?.nickname || "",
+    ownerPage: userPage(p.creator?.userId),
     trackCount: p.trackCount || 0,
     mine: !!accountNow() && String(p.creator?.userId) === accountNow()!.id,
     fixed: p.specialType === 5,
@@ -62,19 +63,13 @@ export function toPlaylist(p: Omit<ServicePlaylist, "tracks">): Playlist {
 }
 
 export function toShow(s: ServiceShow): Show {
-  let publisherPage = "";
-  try {
-    publisherPage = route("user", { id: id(s.dj?.userId) });
-  } catch {
-    /* A missing or invalid publisher ID must not hide the podcast. */
-  }
   return {
     id: String(s.id),
     name: s.name,
     imageUrl: picture(s.picUrl),
     description: s.desc || "",
     publisher: s.dj?.nickname || "",
-    publisherPage,
+    publisherPage: userPage(s.dj?.userId),
     episodeCount: s.programCount || 0,
     subscribed: !!s.subed,
   };
@@ -102,6 +97,13 @@ export function trackIdentity(value: unknown) {
   return { audio: song, thread: `R_SO_4_${song}` };
 }
 
+function userPage(value: number | string | undefined) {
+  const uid = String(value);
+  return /^[1-9]\d*$/.test(uid) && Number.isSafeInteger(Number(uid))
+    ? route("user", { id: uid })
+    : "";
+}
+
 export function toComment(c: ServiceComment) {
   const quote = (c.beReplied || [])
     .map((r) => `${r.user?.nickname || ""}: ${r.content || ""}`)
@@ -110,6 +112,7 @@ export function toComment(c: ServiceComment) {
     id: String(c.commentId),
     author: c.user?.nickname || "",
     authorId: c.user?.userId == null ? undefined : String(c.user.userId),
+    authorPage: userPage(c.user?.userId),
     avatarUrl: picture(c.user?.avatarUrl),
     text: c.content + (quote ? "\n\n" + tr("Replying to: {quote}", { quote }) : ""),
     time: c.time || 0,

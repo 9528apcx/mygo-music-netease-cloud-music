@@ -14,6 +14,7 @@ export interface ServiceUser {
   avatarUrl?: string;
   follows?: number;
   followeds?: number;
+  followed?: boolean;
   signature?: string;
 }
 export interface ServiceArtist {
@@ -29,6 +30,7 @@ export interface ServiceArtist {
   briefDesc?: string;
 }
 export interface ServiceAlbum {
+  company?: string;
   description?: string;
   info?: { commentCount?: number };
   id?: ID;
@@ -50,6 +52,7 @@ export interface Privilege {
   pl: number;
 }
 export interface ServiceSong {
+  mark?: number;
   id: ID;
   name?: string;
   ar?: ServiceArtist[];
@@ -74,10 +77,6 @@ export interface ServicePlaylist {
   privacy?: number;
   trackIds?: { id: ID }[];
   tracks?: ServiceSong[];
-}
-export interface ServiceChart extends Omit<ServicePlaylist, "tracks"> {
-  updateFrequency?: string;
-  tracks?: { first: string; second: string }[];
 }
 export interface ServiceShow {
   id: ID;

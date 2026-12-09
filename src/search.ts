@@ -67,7 +67,13 @@ export async function search({
       return resultPage(kind, items, more(items.length));
     }
     case "albums": {
-      const items = (result.albums || []).map(toAlbum);
+      const items = (result.albums || []).map((album) => {
+        const item = toAlbum(album);
+        const releaseType = album.type?.trim().toLowerCase();
+        if (releaseType) item.releaseType = releaseType;
+        if (album.size !== undefined) item.trackCount = album.size;
+        return item;
+      });
       return resultPage(kind, items, more(items.length));
     }
     case "playlists": {

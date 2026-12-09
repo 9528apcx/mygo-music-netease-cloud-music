@@ -2,15 +2,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 export { account, setSetting, signIn, signOut } from "./auth.js";
-export { browse } from "./browse.js";
+export { browse, followUser } from "./browse.js";
 export { album, artist, followArtist, saveAlbum, savedAlbums } from "./catalog.js";
+export { importChart } from "./charts.js";
 export {
   albumComments,
   comments,
   likeAlbumComment,
   likeComment,
+  likePlaylistComment,
+  playlistComments,
   postAlbumComment,
   postComment,
+  postPlaylistComment,
   replyComment,
 } from "./comments.js";
 export { shareNote } from "./notes.js";

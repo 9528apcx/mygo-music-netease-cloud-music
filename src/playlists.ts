@@ -190,7 +190,7 @@ export async function manipulate(op: string, pid: string, trackIds: string[]) {
     );
   let result = await send(ids);
   if (result.code === 512) result = await send([...ids, ...ids]);
-  if (result.code === 502) throw new Error(tr("This song is already in the playlist"));
+  if (result.code === 502) throw fail("unavailable", tr("This song is already in the playlist"));
   check(result, "playlist/manipulate/tracks");
 }
 

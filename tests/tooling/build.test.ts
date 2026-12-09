@@ -67,6 +67,11 @@ test("bundle is standalone, preserves exports, metadata, locales and permissions
     "music.163.com",
     "interfacepc.music.163.com",
     "interface3.music.163.com",
+    "pitchfork.com",
+    "stereogum.com",
+    "www.besteveralbums.com",
+    "thequietus.com",
+    "daily.bandcamp.com",
   ]);
   assert.equal(manifest.permissions.process, undefined);
   // Catch cycles even when a bundler can silently flatten them.

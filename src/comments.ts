@@ -17,6 +17,10 @@ export async function albumComments({ id: albumId, offset = 0 }: ByID & PageOpti
   return threadComments(`R_AL_3_${id(albumId)}`, offset);
 }
 
+export function playlistComments({ id: playlistId, offset = 0 }: ByID & PageOptions) {
+  return threadComments(`A_PL_0_${id(playlistId)}`, offset);
+}
+
 async function threadComments(thread: string, offset: number) {
   const result = await web<{
     comments?: ServiceComment[];
@@ -59,6 +63,14 @@ async function likeCommentInThread(threadId: string, commentId: string, on: bool
   });
 }
 
+export function likePlaylistComment({
+  id: playlistId,
+  commentId,
+  on,
+}: ByID & { commentId: string; on: boolean }) {
+  return likeCommentInThread(`A_PL_0_${id(playlistId)}`, commentId, on);
+}
+
 export async function postComment({ trackId, text }: CommentTarget & { text: string }) {
   return submitComment(trackIdentity(trackId).thread, text);
 }
@@ -77,6 +89,14 @@ export async function postAlbumComment({
   replyTo,
 }: ByID & { text: string; replyTo?: string }) {
   return submitComment(`R_AL_3_${id(albumId)}`, text, replyTo);
+}
+
+export function postPlaylistComment({
+  id: playlistId,
+  text,
+  replyTo,
+}: ByID & { text: string; replyTo?: string }) {
+  return submitComment(`A_PL_0_${id(playlistId)}`, text, replyTo);
 }
 
 async function submitComment(threadId: string, text: string, replyTo?: string) {

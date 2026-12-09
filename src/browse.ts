@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kaede Akino
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { web } from "./api.js";
+import { weapi, web } from "./api.js";
 import {
   artistAlbums,
   artistBrowseHeader,
@@ -9,22 +9,16 @@ import {
   artistLatest,
   savedAlbums,
 } from "./catalog.js";
+import { chart, chartEntry, charts } from "./charts.js";
 import { ARTIST_PAGE, PAGE } from "./constants.js";
-import {
-  charts,
-  daily,
-  dailyBlurb,
-  newMusic,
-  pickedForYou,
-  recommendedPlaylists,
-} from "./discovery.js";
+import { daily, dailyBlurb, newMusic, pickedForYou, recommendedPlaylists } from "./discovery.js";
 import { toPlaylist, toShow, trackIdentity } from "./models.js";
 import { userPlaylists } from "./playlists.js";
 import { shows } from "./podcasts.js";
 import { recent } from "./recent.js";
 import type { ServiceComment, ServicePlaylist, ServiceShow, ServiceUser } from "./service-types.js";
 import { accountNow, load, requireAccount, session } from "./session.js";
-import type { Artist, Browse, Section } from "./types.js";
+import type { Artist, Browse, ByID, Section, Toggle } from "./types.js";
 import {
   date,
   fail,
@@ -80,17 +74,9 @@ export async function browse({ page }: { page: string }): Promise<Browse> {
       sections: [{ playlists: (await pickedForYou()).map(toPlaylist) }],
     };
   }
-  if (name === "charts") {
-    const lists = await charts();
-    return {
-      title: tr("Charts"),
-      subtitle: tr("Updated Daily"),
-      sections: [
-        { title: tr("Official Charts"), playlists: lists.slice(0, 4) },
-        ...(lists.length > 4 ? [{ title: tr("All Charts"), playlists: lists.slice(4) }] : []),
-      ],
-    };
-  }
+  if (name === "charts") return charts();
+  if (name === "chart") return chart(q.get("source"));
+  if (name === "chart-entry") return chartEntry(q);
   if (name === "recent")
     return { title: tr("Recently Played"), sections: [{ tracks: await recent() }] };
   if (name === "saved-albums") {
@@ -353,8 +339,16 @@ export async function profilePage(uid: string) {
     imageUrl: picture(p.avatarUrl),
     subtitle: tr("User"),
     description: [stats, p.signature].filter(Boolean).join("\n"),
+    ...(own ? {} : { user: { id: uid, following: !!p.followed } }),
     sections,
   };
+}
+
+export async function followUser({ id: userId, on }: ByID & Toggle) {
+  const account = requireAccount();
+  const target = id(userId);
+  if (account.id === target) throw fail("unsupported", tr("You can't follow yourself"));
+  await weapi(`/api/user/${on ? "follow" : "delfollow"}/${target}`, {});
 }
 
 export function artistLink(a: Artist) {

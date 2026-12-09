@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Kaede Akino
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { eapi, web } from "./api.js";
+import { eapi, weapi, web } from "./api.js";
 import { ARTIST_PAGE, PAGE } from "./constants.js";
 import { toAlbum, toArtist, toTrack } from "./models.js";
 import { show } from "./podcasts.js";
@@ -20,11 +20,20 @@ export async function album({ id: aid }: ByID) {
       tracks: page.episodes,
     };
   }
-  const result = await web<{ album?: ServiceAlbum }>(`/api/album/${id(aid)}`);
+  const albumId = id(aid);
+  const generation = session.epoch;
+  const signedIn = !!load("cookies", {}).MUSIC_U;
+  const result = await web<{ album?: ServiceAlbum }>(`/api/album/${albumId}`);
   if (!result.album) throw fail("unavailable", tr("Album not found"));
+  const [tracks, dynamic] = await Promise.all([
+    hydrate(result.album.songs || []),
+    signedIn ? weapi<{ isSub: boolean }>("/api/album/detail/dynamic", { id: albumId }) : undefined,
+  ]);
+  if (generation !== session.epoch) throw new Error(tr("The account changed. Reload this page."));
+  const detail = toAlbum(result.album);
   return {
-    album: toAlbum(result.album),
-    tracks: await hydrate(result.album.songs || []),
+    album: { ...detail, saved: dynamic?.isSub ?? detail.saved },
+    tracks,
     description: result.album.description?.trim(),
     hasComments: true,
     commentCount: result.album.info?.commentCount,

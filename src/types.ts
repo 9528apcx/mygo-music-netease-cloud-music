@@ -20,6 +20,8 @@ export interface Artist {
 export interface Album {
   id: string;
   name: string;
+  releaseType?: string;
+  trackCount?: number;
   imageUrl?: string;
   artists?: Artist[];
   released?: string;
@@ -43,6 +45,7 @@ export interface Playlist {
   imageUrl: string;
   description: string;
   owner: string;
+  ownerPage: string;
   trackCount: number;
   mine: boolean;
   fixed: boolean;
@@ -63,7 +66,10 @@ export interface Link {
   title: string;
   subtitle?: string;
   imageUrl?: string;
-  page: string;
+  page?: string;
+  url?: string;
+  chartCover?: string;
+  rank?: number;
 }
 export interface Section {
   title?: string;
@@ -75,6 +81,7 @@ export interface Section {
   artists?: Artist[];
   shows?: Show[];
   links?: Link[];
+  linkList?: boolean;
   morePage?: string;
   empty?: string;
 }
@@ -99,10 +106,13 @@ export interface ReleaseWatch {
   observed?: string[];
 }
 export interface Browse {
+  albumId?: string;
   title?: string;
   subtitle?: string;
   description?: string;
   imageUrl?: string;
+  chartImport?: string;
+  user?: { id: string; following: boolean };
   sections: Section[];
   releases?: { items: Release[]; nextPage?: string; empty?: string };
 }
@@ -130,6 +140,9 @@ export interface StorageSchema {
   stationFallbacks: Record<string, string>;
   discoveryCovers: Record<string, string>;
   releaseWatch: ReleaseWatch | null;
+  importedCharts: Record<string, { rank: number; artist: string; title: string }[]>;
+  chartCache: Record<string, { at: number; page: Browse }>;
+  chartEntryCache: Record<string, { at: number; page: Browse }>;
 }
 export interface Host {
   storage: {

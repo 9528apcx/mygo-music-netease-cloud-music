@@ -26,6 +26,31 @@ function profileResponse({ path }: Pick<Call, "path">, lists: ReturnType<typeof 
   if (path === "/api/djradio/get/subed") return { djRadios: [] };
 }
 
+test("another profile exposes its follow state and uses authenticated user follow endpoints", async () => {
+  const h = await harness(
+    (call) => {
+      if (call.path === "/api/v1/user/detail/9")
+        return { profile: { ...person, userId: 9, followed: true } };
+      if (call.path === "/api/user/follow/9" || call.path === "/api/user/delfollow/9") {
+        assert.equal(call.url.pathname, call.path.replace("/api/", "/weapi/"));
+        assert.equal(call.options.method, "POST");
+        assert.match(call.options.headers.Cookie, /MUSIC_U=test-session/);
+        return {};
+      }
+      return profileResponse(call);
+    },
+    { signedIn: true },
+  );
+  assert.deepEqual((await h.plugin.browse({ page: "user?id=9" })).user, {
+    id: "9",
+    following: true,
+  });
+  assert.equal((await h.plugin.browse({ page: "profile" })).user, undefined);
+  await h.plugin.followUser({ id: "9", on: true });
+  await h.plugin.followUser({ id: "9", on: false });
+  await assert.rejects(h.plugin.followUser({ id: "7", on: true }), { code: "unsupported" });
+});
+
 // Liked songs must stay reachable as a fixed own playlist, not a saved playlist.
 test("library keeps liked and private playlists with correct ownership", async () => {
   const lists = [
@@ -157,7 +182,7 @@ test("own profile uses native header order and keeps all public playlists inline
     present(first.sections[0].playlists).map((p) => p.id),
     publicLists.slice(0, 50).map((p) => String(p.id)),
   );
-  const last = await h.plugin.browse({ page: present(first.sections[1].links)[0].page });
+  const last = await h.plugin.browse({ page: present(present(first.sections[1].links)[0].page) });
   assert.deepEqual(
     present(last.sections[0].playlists).map((p) => p.id),
     ["60"],
@@ -313,7 +338,7 @@ test("profile section failures lead to fresh working retry pages", async () => {
   failing = false;
   for (const section of page.sections) {
     assert.equal(section.empty, undefined);
-    const target = present(section.links)[0].page;
+    const target = present(present(section.links)[0].page);
     assert.ok(new URL(target, "https://plugin.invalid/").searchParams.has("retry"));
     const recovered = await h.plugin.browse({ page: target });
     assert.equal(recovered.sections.length, 2);

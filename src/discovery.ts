@@ -2,9 +2,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { weapi, web } from "./api.js";
+import { charts } from "./charts.js";
 import { toAlbum, toPlaylist, toTrack } from "./models.js";
 import { releaseID, releaseKind, watchedReleases } from "./release-watch.js";
-import type { ServiceAlbum, ServiceChart, ServicePlaylist, ServiceSong } from "./service-types.js";
+import type { ServiceAlbum, ServicePlaylist, ServiceSong } from "./service-types.js";
 import { accountNow, load, requireAccount, session } from "./session.js";
 import { hydrate } from "./tracks.js";
 import type { ID, Release, Section } from "./types.js";
@@ -179,34 +180,15 @@ export async function recommendedPlaylists() {
   return result.result || [];
 }
 
-export function toChart(playlist: ServiceChart) {
-  return {
-    ...toPlaylist(playlist),
-    description: [
-      playlist.updateFrequency,
-      ...(playlist.tracks || [])
-        .slice(0, 3)
-        .map((track, index) => `${index + 1}. ${track.first} · ${track.second}`),
-    ]
-      .filter(Boolean)
-      .join("\n"),
-  };
-}
-
-export async function charts() {
-  return ((await web<{ list?: ServiceChart[] }>("/api/toplist/detail")).list || []).map(toChart);
-}
-
 export async function home() {
   const generation = session.epoch;
-  const [songs, picks, rankings, playlists] = await Promise.allSettled([
+  const [songs, picks, playlists] = await Promise.allSettled([
     daily(),
     pickedForYou(),
-    charts(),
     recommendedPlaylists(),
   ]);
   if (generation !== session.epoch) throw new Error(tr("The account changed. Reload this page."));
-  const results = [songs, picks, rankings, playlists];
+  const results = [songs, picks, playlists];
   if (!results.some((result) => result.status === "fulfilled" && result.value.length)) {
     const failed = results.find((result) => result.status === "rejected");
     if (failed) throw failed.reason;
@@ -228,15 +210,13 @@ export async function home() {
   } else if (picks.status === "rejected") {
     sections.push(retrySection(tr("Picked for You Today"), "picked-for-you", picks.reason));
   }
-  if (rankings.status === "fulfilled" && rankings.value.length) {
-    sections.push({
-      title: tr("Official Charts"),
-      playlists: rankings.value.slice(0, 4),
-      morePage: "charts",
-    });
-  } else if (rankings.status === "rejected") {
-    sections.push(retrySection(tr("Official Charts"), "charts", rankings.reason));
-  }
+  sections.push({
+    title: tr("Charts"),
+    links: charts()
+      .sections.flatMap((section) => section.links || [])
+      .slice(0, 4),
+    morePage: "charts",
+  });
   if (playlists.status === "fulfilled" && playlists.value.length) {
     sections.push({
       title: tr("Recommended Playlists"),

@@ -28,6 +28,9 @@ export function timedTranslations(text: string) {
 
 export function parseYRC(text: string, translation: string) {
   const lines: LyricLine[] = [];
+  let offset = 0;
+  const offsetMatch = /\[offset:([+-]?\d+)\]/i.exec(text);
+  if (offsetMatch) offset = Number(offsetMatch[1]);
   for (const raw of text.split(/\r?\n/)) {
     const timing = /^\[(\d+),(\d+)\]/.exec(raw);
     if (!timing) continue;
@@ -35,21 +38,34 @@ export function parseYRC(text: string, translation: string) {
     for (const m of raw
       .slice(timing[0].length)
       .matchAll(/\((\d+),(\d+),\d+\)(.*?)(?=\(\d+,\d+,\d+\)|$)/g)) {
-      if (!m[3].trim()) {
-        if (words.length) words[words.length - 1].text += m[3];
-      } else words.push({ start: Number(m[1]), end: Number(m[1]) + Number(m[2]), text: m[3] });
+      const token = m[3];
+      if (!token.trim()) {
+        if (words.length) words[words.length - 1].text += token;
+        continue;
+      }
+      const leading = /^\s+/.exec(token)?.[0] || "";
+      const body = leading && words.length ? token.slice(leading.length) : token;
+      if (leading && words.length) words[words.length - 1].text += leading;
+      const start = Math.max(0, Number(m[1]) + offset);
+      const end = Math.max(start, start + Number(m[2]));
+      words.push({ start, end, text: body });
     }
     const lyric = words
       .map((w) => w.text)
       .join("")
       .trim();
-    if (lyric)
+    if (lyric) {
+      const lineStart = Math.max(0, Number(timing[1]) + offset);
+      const lineEnd = Math.max(lineStart, lineStart + Number(timing[2]));
+      const start = Math.min(lineStart, words[0].start);
+      const end = Math.max(lineEnd, words[words.length - 1].end);
       lines.push({
-        start: Number(timing[1]),
-        end: Number(timing[1]) + Number(timing[2]),
+        start,
+        end,
         text: lyric,
         words,
       });
+    }
   }
   lines.sort((a, b) => a.start - b.start);
   for (const t of timedTranslations(translation)) {

@@ -6,7 +6,16 @@
   "main": "index.js",
   "playback": "stream",
   "permissions": {
-    "network": ["music.163.com", "interfacepc.music.163.com", "interface3.music.163.com"]
+    "network": [
+      "music.163.com",
+      "interfacepc.music.163.com",
+      "interface3.music.163.com",
+      "pitchfork.com",
+      "stereogum.com",
+      "www.besteveralbums.com",
+      "thequietus.com",
+      "daily.bandcamp.com"
+    ]
   },
   "settings": [
     {

@@ -14,7 +14,6 @@ function discovery({ path, params }: Call) {
     return { data: { dailySongs: [song(2), song(1)] } };
   if (path === "/api/v3/song/detail") return songDetails(params);
   if (path === "/api/v1/discovery/recommend/resource") return { recommend: [{ id: 20 }] };
-  if (path === "/api/toplist/detail") return { list: [30, 31, 32, 33, 34].map((id) => ({ id })) };
   if (path === "/api/personalized/playlist") return { result: [{ id: 40 }] };
 }
 
@@ -459,7 +458,7 @@ test("podcasts omit pagination even when more popular shows are available", asyn
 });
 
 // Personalized playlist picks and public recommendations must remain distinct and in reference order.
-test("home distinguishes daily songs, personal picks, official charts and public playlists", async () => {
+test("home distinguishes daily songs, personal picks, editorial charts and public playlists", async () => {
   const h = await harness(discovery, { signedIn: true });
   const page = await h.plugin.home();
   assert.deepEqual(
@@ -467,8 +466,8 @@ test("home distinguishes daily songs, personal picks, official charts and public
     ["2", "1"],
   );
   assert.deepEqual(
-    page.sections.slice(1).map((s) => present(s.playlists).map((p) => p.id)),
-    [["20"], ["30", "31", "32", "33"], ["40"]],
+    page.sections.slice(1).map((s) => (s.playlists || []).map((p) => p.id)),
+    [["20"], [], ["40"]],
   );
   const direct = await h.plugin.browse({ page: "daily" });
   assert.equal(page.sections[0].pageTitle, direct.title);
@@ -477,8 +476,8 @@ test("home distinguishes daily songs, personal picks, official charts and public
   assert.deepEqual(direct.sections[0].tracks, page.sections[0].tracks);
   const charts = await h.plugin.browse({ page: present(page.sections[2].morePage) });
   assert.deepEqual(
-    charts.sections.flatMap((s) => present(s.playlists).map((p) => p.id)),
-    ["30", "31", "32", "33", "34"],
+    charts.sections.map((s) => s.title),
+    ["Editorial Charts", "Community Charts"],
   );
 });
 
@@ -503,16 +502,12 @@ test("home omits personal picks for guests but keeps them for restored sessions"
   }
 });
 
-// Daily-song and chart failures must stay visible and retryable instead of vanishing from Home.
-test("home keeps independent daily and chart retry links", async () => {
+// A daily-song failure leaves the playlist picks and the Charts entry usable.
+test("home shows a daily retry alongside the chart links", async () => {
   let failing = true;
   const h = await harness(
     (call) => {
-      if (
-        failing &&
-        ["/api/v3/discovery/recommend/songs", "/api/toplist/detail"].includes(call.path)
-      )
-        throw new Error("offline");
+      if (failing && call.path === "/api/v3/discovery/recommend/songs") throw new Error("offline");
       return discovery(call);
     },
     { signedIn: true },
@@ -527,12 +522,11 @@ test("home keeps independent daily and chart retry links", async () => {
     ["40"],
   );
   failing = false;
-  for (const index of [0, 2]) {
-    const target = present(page.sections[index].links)[0].page;
-    assert.ok(new URL(target, "https://plugin.invalid/").searchParams.has("retry"));
-    const recovered = await h.plugin.browse({ page: target });
-    assert.ok(recovered.sections.some((s) => s.tracks?.length || s.playlists?.length));
-  }
+  const target = present(present(page.sections[0].links)[0].page);
+  assert.ok(new URL(target, "https://plugin.invalid/").searchParams.has("retry"));
+  const recovered = await h.plugin.browse({ page: target });
+  assert.ok(recovered.sections.some((s) => s.tracks?.length));
+  assert.equal(page.sections[2].morePage, "charts");
 });
 
 // A completely failed discovery load should trigger the host's whole-page retry.

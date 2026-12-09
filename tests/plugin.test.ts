@@ -165,6 +165,44 @@ test("playlist add/remove use WEAPI, retry 512 and preserve complete reorders", 
   );
 });
 
+test("a duplicate addition reports a user-facing reason to the player", async () => {
+  const h = await harness(
+    ({ path }) => (path === "/api/v6/playlist/detail" ? { playlist: { id: 9 } } : { code: 502 }),
+    { signedIn: true },
+  );
+  await assert.rejects(h.plugin.addToPlaylist({ id: "9", trackIds: ["1"] }), {
+    code: "unavailable",
+    message: "This song is already in the playlist",
+  });
+});
+
+test("playlist comments read, reply and like on the playlist thread and link to the author", async () => {
+  const h = await harness(
+    ({ path, params }) => {
+      const comment = { commentId: 5, content: "Hello", user: { userId: 7, nickname: "Listener" } };
+      if (path === "/api/v1/resource/comments/A_PL_0_42") {
+        assert.equal(params.offset, "20");
+        return { comments: [comment], total: 25 };
+      }
+      assert.equal(params.threadId, "A_PL_0_42");
+      if (path === "/api/resource/comments/reply") {
+        assert.equal(params.commentId, "5");
+        assert.equal(params.content, "Thanks");
+        return { comment: { ...comment, commentId: 6, content: "Thanks" } };
+      }
+      assert.equal(path, "/api/v1/comment/like");
+      assert.equal(params.commentId, "5");
+      return {};
+    },
+    { signedIn: true },
+  );
+  const page = await h.plugin.playlistComments({ id: "42", offset: 20 });
+  assert.equal(page.comments[0]?.authorPage, "user?id=7");
+  const posted = await h.plugin.postPlaylistComment({ id: "42", text: "Thanks", replyTo: "5" });
+  assert.equal(posted.id, "6");
+  await h.plugin.likePlaylistComment({ id: "42", commentId: "5", on: true });
+});
+
 // A partial playlist must never be sent back as the complete new order.
 test("reorder refuses incomplete track IDs", async () => {
   const h = await harness(() => ({ playlist: { id: 9, trackCount: 3, trackIds: [{ id: 1 }] } }), {
@@ -613,6 +651,11 @@ test("manifest loads a portable entry with only required network permissions", a
     "music.163.com",
     "interfacepc.music.163.com",
     "interface3.music.163.com",
+    "pitchfork.com",
+    "stereogum.com",
+    "www.besteveralbums.com",
+    "thequietus.com",
+    "daily.bandcamp.com",
   ]);
   assert.equal(manifest.permissions.process, undefined);
   assert.equal(manifest.main, "index.js");
@@ -648,6 +691,24 @@ test("CDN covers ask the app for their size", async () => {
       "https://p.example/cover.jpg",
     ],
   );
+});
+
+test("signed-in album details use the account's actual collection status", async () => {
+  const h = await harness(
+    ({ path, params, options, url }) => {
+      if (path === "/api/album/42") return { album: { id: 42, name: "Saved album" } };
+      if (path === "/api/album/43")
+        return { album: { id: 43, name: "Unsaved album", isSub: true } };
+      if (path === "/api/album/detail/dynamic") {
+        assert.equal(url.pathname, "/weapi/album/detail/dynamic");
+        assert.match(options.headers.Cookie, /MUSIC_U=test-session/);
+        return { isSub: params.id === "42" };
+      }
+    },
+    { signedIn: true },
+  );
+  assert.partialDeepStrictEqual((await h.plugin.album({ id: "42" })).album, { saved: true });
+  assert.partialDeepStrictEqual((await h.plugin.album({ id: "43" })).album, { saved: false });
 });
 
 test("album details carry the introduction and album comments use their own thread and offset", async () => {
