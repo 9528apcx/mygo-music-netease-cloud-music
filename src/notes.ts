@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Kaede Akino
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { eapi } from "./api.js";
+import type { ServiceUser } from "./service-types.js";
+import { eapi, weapi } from "./api.js";
 import { NOTE_PUBLISH_PATH } from "./constants.js";
 import { requireAccount } from "./session.js";
 import type { ByID } from "./types.js";
-import { fail, id, tr } from "./utils.js";
+import { fail, id, offsetOf, tr } from "./utils.js";
 
 export async function shareNote({ kind, id: value, text }: ByID & { kind: string; text: string }) {
   const account = requireAccount();
@@ -24,4 +25,41 @@ export async function shareNote({ kind, id: value, text }: ByID & { kind: string
     socialSpaceVisible: 1,
   });
   if (!result.id) throw new Error(tr("NetEase did not return a note ID"));
+}
+
+export async function shareFriends({ offset }: { offset: number }) {
+  const account = requireAccount();
+  const start = offsetOf(offset);
+  const result = await weapi<{ follow: (ServiceUser & { mutual?: boolean })[]; more?: boolean }>(
+    "/api/user/getfollows/" + id(account.id),
+    { offset: start, limit: 100, order: true },
+  );
+  if (!Array.isArray(result.follow)) throw new Error(tr("Couldn't load friends"));
+  return {
+    owner: account.id,
+    friends: result.follow
+      .filter((u) => String(u.userId) !== account.id)
+      .map((u) => ({ id: id(u.userId), name: u.nickname, mutual: !!u.mutual })),
+    next: result.more && result.follow.length ? start + result.follow.length : 0,
+  };
+}
+
+export async function shareFriend({
+  owner,
+  recipient,
+  kind,
+  id: value,
+  text,
+}: ByID & { owner: string; recipient: string; kind: string; text: string }) {
+  const account = requireAccount();
+  const target = id(recipient);
+  if (account.id !== owner || target === account.id)
+    throw fail("unavailable", tr("Select a friend again"));
+  if (kind !== "song" && kind !== "album") throw fail("unavailable", tr("Unsupported note item"));
+  await weapi("/api/msg/private/send", {
+    type: kind,
+    id: id(value),
+    msg: text.trim(),
+    userIds: JSON.stringify([Number(target)]),
+  });
 }

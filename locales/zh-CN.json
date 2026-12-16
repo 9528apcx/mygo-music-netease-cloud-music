@@ -1,4 +1,6 @@
 {
+  "Couldn't load friends": "无法加载好友列表",
+  "Select a friend again": "请重新选择好友",
   "Request failed": "请求失败",
   "Invalid NetEase ID": "无效的网易云 ID",
   "Invalid page offset": "无效的分页位置",

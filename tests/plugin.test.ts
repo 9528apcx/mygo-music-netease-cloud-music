@@ -834,3 +834,35 @@ test("music notes share songs and albums as resources without adding URLs to the
   const guest = await harness(() => assert.fail("Guest attempted to publish"));
   await assert.rejects(guest.plugin.shareNote({ kind: "song", id: "52", text: "" }), /Sign in/);
 });
+
+test("private shares target only the selected user and reject stale accounts", async () => {
+  const h = await harness(
+    ({ path }) =>
+      path === "/api/user/getfollows/7"
+        ? { follow: [{ userId: 9, nickname: "Alice", mutual: true }], more: true }
+        : { code: 200 },
+    { signedIn: true },
+  );
+  const page = await h.plugin.shareFriends({ offset: 100 });
+  assert.equal(page.next, 101);
+  assert.equal(h.calls[0].params.offset, 100);
+  assert.equal(page.friends[0].name, "Alice");
+  const args = {
+    owner: page.owner,
+    recipient: page.friends[0].id,
+    kind: "song",
+    id: "52",
+    text: " hi ",
+  };
+  await h.plugin.shareFriend(args);
+  await h.plugin.shareFriend({ ...args, kind: "album", text: "" });
+  await assert.rejects(h.plugin.shareFriend({ ...args, owner: "2" }));
+  await assert.rejects(h.plugin.shareFriend({ ...args, recipient: "9,11" }));
+  assert.deepEqual(
+    h.calls.slice(1).map(({ path, params: p }) => [path, p.type, p.id, p.userIds, p.msg]),
+    [
+      ["/api/msg/private/send", "song", "52", "[9]", "hi"],
+      ["/api/msg/private/send", "album", "52", "[9]", ""],
+    ],
+  );
+});
