@@ -839,12 +839,21 @@ test("private shares target only the selected user and reject stale accounts", a
   const h = await harness(
     ({ path }) =>
       path === "/api/user/getfollows/7"
-        ? { follow: [{ userId: 9, nickname: "Alice", mutual: true }], more: true }
+        ? {
+            follow: [
+              { userId: 8, nickname: "Singer", artistId: "12", mutual: true },
+              { userId: 9, nickname: "Alice", mutual: true, artistId: 0 },
+              { userId: 10, nickname: "Producer", userType: 4 },
+              { userId: 11, nickname: "Band", artistName: "Band" },
+            ],
+            more: true,
+          }
         : { code: 200 },
     { signedIn: true },
   );
   const page = await h.plugin.shareFriends({ offset: 100 });
-  assert.equal(page.next, 101);
+  assert.equal(page.next, 104);
+  assert.equal(page.friends.length, 1);
   assert.equal(h.calls[0].params.offset, 100);
   assert.equal(page.friends[0].name, "Alice");
   const args = {

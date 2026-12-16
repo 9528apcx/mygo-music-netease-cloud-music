@@ -27,10 +27,17 @@ export async function shareNote({ kind, id: value, text }: ByID & { kind: string
   if (!result.id) throw new Error(tr("NetEase did not return a note ID"));
 }
 
+type FollowUser = ServiceUser & {
+  mutual?: boolean;
+  artistId?: string | number;
+  artistName?: string;
+  userType?: number;
+};
+
 export async function shareFriends({ offset }: { offset: number }) {
   const account = requireAccount();
   const start = offsetOf(offset);
-  const result = await weapi<{ follow: (ServiceUser & { mutual?: boolean })[]; more?: boolean }>(
+  const result = await weapi<{ follow: FollowUser[]; more?: boolean }>(
     "/api/user/getfollows/" + id(account.id),
     { offset: start, limit: 100, order: true },
   );
@@ -38,7 +45,13 @@ export async function shareFriends({ offset }: { offset: number }) {
   return {
     owner: account.id,
     friends: result.follow
-      .filter((u) => String(u.userId) !== account.id)
+      .filter(
+        (u) =>
+          String(u.userId) !== account.id &&
+          !(Number(u.artistId) > 0) &&
+          !u.artistName?.trim() &&
+          Number(u.userType) !== 4,
+      )
       .map((u) => ({ id: id(u.userId), name: u.nickname, mutual: !!u.mutual })),
     next: result.more && result.follow.length ? start + result.follow.length : 0,
   };
