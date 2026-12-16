@@ -6,7 +6,7 @@ import { eapi, weapi } from "./api.js";
 import { NOTE_PUBLISH_PATH } from "./constants.js";
 import { requireAccount } from "./session.js";
 import type { ByID } from "./types.js";
-import { fail, id, offsetOf, tr } from "./utils.js";
+import { fail, id, offsetOf, picture, tr } from "./utils.js";
 
 export async function shareNote({ kind, id: value, text }: ByID & { kind: string; text: string }) {
   const account = requireAccount();
@@ -48,11 +48,15 @@ export async function shareFriends({ offset }: { offset: number }) {
       .filter(
         (u) =>
           String(u.userId) !== account.id &&
-          !(Number(u.artistId) > 0) &&
-          !u.artistName?.trim() &&
-          Number(u.userType) !== 4,
+          (u.mutual ||
+            (!(Number(u.artistId) > 0) && !u.artistName?.trim() && Number(u.userType) !== 4)),
       )
-      .map((u) => ({ id: id(u.userId), name: u.nickname, mutual: !!u.mutual })),
+      .map((u) => ({
+        id: id(u.userId),
+        name: u.nickname,
+        avatarUrl: picture(u.avatarUrl),
+        mutual: !!u.mutual,
+      })),
     next: result.more && result.follow.length ? start + result.follow.length : 0,
   };
 }

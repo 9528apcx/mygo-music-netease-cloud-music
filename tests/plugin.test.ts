@@ -841,7 +841,15 @@ test("private shares target only the selected user and reject stale accounts", a
       path === "/api/user/getfollows/7"
         ? {
             follow: [
-              { userId: 8, nickname: "Singer", artistId: "12", mutual: true },
+              {
+                userId: 8,
+                nickname: "Singer",
+                artistId: "12",
+                mutual: true,
+                userType: 4,
+                avatarUrl: "http://p1.music.126.net/singer.jpg",
+              },
+              { userId: 12, nickname: "Solo", artistId: "13", mutual: false },
               { userId: 9, nickname: "Alice", mutual: true, artistId: 0 },
               { userId: 10, nickname: "Producer", userType: 4 },
               { userId: 11, nickname: "Band", artistName: "Band" },
@@ -852,10 +860,15 @@ test("private shares target only the selected user and reject stale accounts", a
     { signedIn: true },
   );
   const page = await h.plugin.shareFriends({ offset: 100 });
-  assert.equal(page.next, 104);
-  assert.equal(page.friends.length, 1);
+  assert.equal(page.next, 105);
+  assert.equal(page.friends.length, 2);
+  assert.equal(page.friends[0].name, "Singer");
+  assert.equal(
+    page.friends[0].avatarUrl,
+    "https://p1.music.126.net/singer.jpg?param={size}y{size}",
+  );
   assert.equal(h.calls[0].params.offset, 100);
-  assert.equal(page.friends[0].name, "Alice");
+  assert.equal(page.friends[1].name, "Alice");
   const args = {
     owner: page.owner,
     recipient: page.friends[0].id,
@@ -870,8 +883,8 @@ test("private shares target only the selected user and reject stale accounts", a
   assert.deepEqual(
     h.calls.slice(1).map(({ path, params: p }) => [path, p.type, p.id, p.userIds, p.msg]),
     [
-      ["/api/msg/private/send", "song", "52", "[9]", "hi"],
-      ["/api/msg/private/send", "album", "52", "[9]", ""],
+      ["/api/msg/private/send", "song", "52", "[8]", "hi"],
+      ["/api/msg/private/send", "album", "52", "[8]", ""],
     ],
   );
 });
