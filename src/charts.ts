@@ -600,12 +600,11 @@ export async function chart(source: string | null): Promise<Browse> {
   return refreshRemoteChart(source);
 }
 
-const normalize = (s: string) =>
-  s
-    .normalize("NFKD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "");
+const normalize = (s: string) => {
+  const folded = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  const alnum = folded.replace(/[^\p{L}\p{N}]/gu, "");
+  return alnum || folded.replace(/\s+/g, "");
+};
 
 const stripLeadingArticle = (s: string) => s.replace(/^(?:the|a|an)\s+/i, "").trim();
 
@@ -664,7 +663,8 @@ function artistMatches(itemArtists: Artist[] | undefined, chartArtist: string) {
 const NON_ALT_PAREN =
   /\b(?:deluxe|expanded|special|anniversary|remaster(?:ed)?|bonus|edition|version|live|instrumental|demo|acoustic|explicit|clean|score|soundtrack|ost|original)\b/i;
 
-const stripSubtitle = (s: string) => s.replace(/\s*(?:\([^)]*\)|\[[^\]]*\])\s*$/g, "").trim();
+const stripSubtitle = (s: string) =>
+  s.replace(/\s*(?:\([^)]*\)|\[[^\]]*\])\s*$/g, "").trim() || s.trim();
 
 const stripFormatSuffix = (s: string) =>
   s

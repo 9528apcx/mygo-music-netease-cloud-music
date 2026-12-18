@@ -797,3 +797,45 @@ test("property: parseYRC honors [offset], attaches leading spaces cleanly, and k
     }
   }
 });
+
+test("property: pure-symbol artist and album names match cleanly and never collide", async () => {
+  const cases = [
+    { artist: "@", title: "Autosmile", id: 9101 },
+    { artist: "!!!", title: "Louden Up Now", id: 9102 },
+    { artist: "†††", title: "Goodnight, God Bless, I Love U, Delete.", id: 9103 },
+    { artist: "Sigur Rós", title: "()", id: 9104 },
+    { artist: "Ed Sheeran", title: "+", id: 9105 },
+  ];
+  for (const c of cases) {
+    const h = await harness(({ path }) => {
+      if (path === "/api/cloudsearch/pc")
+        return {
+          result: {
+            albums: [
+              {
+                id: c.id,
+                name: c.title,
+                type: "专辑",
+                size: 11,
+                artists: [{ id: 1, name: c.artist }],
+              },
+              {
+                id: c.id + 1000,
+                name: c.title,
+                type: "单曲",
+                size: 1,
+                artists: [{ id: 1, name: c.artist }],
+              },
+            ],
+          },
+        };
+    });
+    const q = new URLSearchParams({ title: c.title, artist: c.artist, kind: "albums" });
+    const res = await h.plugin.browse({ page: `chart-entry?${q}` });
+    assert.equal(
+      res.albumId,
+      String(c.id),
+      `pure-symbol entry (${c.artist} - ${c.title}) must match album edition`,
+    );
+  }
+});
